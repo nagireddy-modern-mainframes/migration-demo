@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IBM i migration dashboard (demo)</title>
+<style>
+:root{color-scheme:light;--bg:#eef2f4;--card:#fff;--ink:#14232e;--mute:#556773;--line:#c5d1d8;--acc:#0b5fa5;--done:#d8efe0;--hit:#ffe9a8}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1a22;--card:#172631;--ink:#e6eef3;--mute:#9fb2be;--line:#2d414f;--acc:#6db6f0;--done:#1d4431;--hit:#5c4a12}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:24px 16px}
+h1{font-size:1.7rem;line-height:1.2;margin:0}h2{font-size:1.15rem;margin:28px 0 8px}
+.mute{color:var(--mute)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.box{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:8px 12px}
+.done{background:var(--done)}
+.todo{border-style:dashed}
+.flow b{color:var(--acc)}
+label{display:inline-block;margin:0 14px 10px 0}
+input[type=number]{display:block;width:140px;font:inherit;padding:6px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+td,th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+tr.hit{background:var(--hit);font-weight:600}
+#result{font-size:1.2rem;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>Warranty claim migration: IBM i to Python</h1>
+<p class="mute">Demonstration on synthetic sample code. It is not a client system or a production migration.</p>
+
+<h2>Migration stages</h2>
+<div class="flow">
+<span class="box done">Inventory: done</span><b>→</b>
+<span class="box done">Dependencies: done</span><b>→</b>
+<span class="box done">Business rules: extracted, expert review needed</span><b>→</b>
+<span class="box done">Python rewrite: sample done</span><b>→</b>
+<span class="box done">Unit tests: passing on sample</span><b>→</b>
+<span class="box todo">Parallel run on IBM i: not started</span><b>→</b>
+<span class="box todo">Cutover: not started</span>
+</div>
+
+<h2>Current flow on IBM i</h2>
+<div class="flow">
+<span class="box">CLMRUN (CL)<br><small>overrides VEHMAST to PRODLIB</small></span><b>calls →</b>
+<span class="box">WARRCLM (RPGLE)</span><b>reads →</b><span class="box">VEHMAST</span>
+<b>writes →</b><span class="box">CLAIMS</span>
+</div>
+
+<h2>Rewritten flow</h2>
+<div class="flow">
+<span class="box">Caller</span><b>→</b><span class="box">assess() in Python</span><b>looks up →</b>
+<span class="box">vehicle set</span><b>appends →</b><span class="box">claims list</span>
+</div>
+<p class="mute">The sample keeps data in memory. A database, an API and error handling are still to be built.</p>
+
+<h2>Try a claim</h2>
+<label><input type="checkbox" id="found" checked> Vehicle is on file</label><br>
+<label>Age in months<input type="number" id="months" value="12" min="0"></label>
+<label>Distance in km<input type="number" id="km" value="20000" min="0"></label>
+<label>Claim cost<input type="number" id="cost" value="1200" min="0" step="0.01"></label>
+<p id="result" aria-live="polite"></p>
+<table>
+<thead><tr><th>Rule, checked in this order</th><th>Status</th><th>Source line</th></tr></thead>
+<tbody id="rules">
+<tr><td>Vehicle is not on file</td><td>R (reject)</td><td>15</td></tr>
+<tr><td>Over 36 months or over 100,000 km</td><td>R (reject)</td><td>17</td></tr>
+<tr><td>Cost over 5,000</td><td>M (manual review, assumed)</td><td>19</td></tr>
+<tr><td>All other claims</td><td>A (approve)</td><td>21</td></tr>
+</tbody>
+</table>
+<p class="mute">This calculator repeats the rules in the browser. It does not run the RPG or Python code.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const names = ["Rejected (R)", "Rejected (R)", "Manual review (M)", "Approved (A)"];
+function update(){
+  const rows = [...$("rules").rows];
+  rows.forEach(r => r.classList.remove("hit"));
+  const v = ["months","km","cost"].map(id => $(id).value);
+  if (v.some(x => x === "" || Number(x) < 0)) {
+    $("result").textContent = "Enter zero or more in all three fields.";
+    return;
+  }
+  const [m, km, cost] = v.map(Number);
+  const i = !$("found").checked ? 0 : (m > 36 || km > 100000) ? 1 : cost > 5000 ? 2 : 3;
+  rows[i].classList.add("hit");
+  $("result").textContent = names[i];
+}
+document.addEventListener("input", update);
+update();
+</script>
+</body>
+</html>
